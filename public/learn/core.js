@@ -54,8 +54,12 @@ export function lesson(bank, ids, chats = []) {
   s.push(ask(ids.at(-1), ids.length - 1))
   if (new Set(ids.map(id => bank[id].en)).size >= 3) s.push({ kind: 'match', ids })
   shuffle(ids).forEach((id, i) => s.push({ kind: bank[id].voices[0].audio && i % 2 ? 'hear' : 'pick', id }))
-  const spoken = ids.filter(id => bank[id].voices[0].audio); if (spoken.length) s.push({ kind: 'speak', id: shuffle(spoken)[0] })
+  const spoken = ids.filter(id => bank[id].voices[0].audio); for (const id of shuffle(spoken).slice(0, 2)) s.push({ kind: 'speak', id })
   for (const [a, b] of chats) if (ids.includes(b) && bank[a]) s.push({ kind: 'chat', id: b, from: a })
   return s
 }
-export const practice = (bank, ids) => shuffle(ids).map((id, i) => ({ kind: bank[id].voices[0].audio && i % 2 === 0 ? 'hear' : i % 4 === 1 ? 'read' : 'pick', id, test: true }))
+export const practice = (bank, ids) => {
+  const s = shuffle(ids).map((id, i) => ({ kind: bank[id].voices[0].audio && i % 2 === 0 ? 'hear' : i % 4 === 1 ? 'read' : 'pick', id, test: true }))
+  const spoken = ids.filter(id => bank[id].voices[0].audio); if (spoken.length) s.push({ kind: 'speak', id: shuffle(spoken)[0] })
+  return s
+}

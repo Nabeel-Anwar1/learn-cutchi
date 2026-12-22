@@ -26,4 +26,5 @@ const l = C.lesson(full, ['hello', 'reply-hello', 'how-are-you', 'im-fine'], CHA
 ok('every word is met before it is asked', l.every((s, i) => s.kind === 'meet' || s.kind === 'match' || l.slice(0, i).some(x => x.kind === 'meet' && x.id === s.id)))
 ok('greetings end in a short chat', l.filter(s => s.kind === 'chat').map(s => s.id), ['reply-hello', 'im-fine'])
 ok('no listening questions without a recording', C.lesson(empty, ['door', 'window', 'hat']).some(s => s.kind === 'hear' || s.kind === 'speak'), false)
+ok('two words to say in each lesson, one in practice', [l, C.practice(full, ['hello', 'door'])].map(x => x.filter(s => s.kind === 'speak').length), [2, 1])
 console.log(bad ? `${bad} failed` : 'All passed'); process.exit(bad ? 1 : 0)

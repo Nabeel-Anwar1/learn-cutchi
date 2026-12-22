@@ -17,7 +17,8 @@ const known = t => t.ready.filter(id => prog[id]).length
 /* ---------- Sound ---------- */
 const player = new Audio(); let ended = null
 player.onended = () => { const f = ended; ended = null; f?.() }
-function play(src, then) { if (!src) return then?.(); ended = then || null; player.src = src; player.play().catch(() => {}) }
+function play(src, then, speed = 1) { if (!src) return then?.(); ended = then || null; player.src = src; player.defaultPlaybackRate = player.playbackRate = speed; player.play().catch(() => {}) }
+const SLOW = .6
 let turn = 0
 const voice = id => { const v = bank[id].voices.filter(v => v.audio); return v.length ? v[turn++ % v.length] : bank[id].voices[0] }
 const disc = (id, big = '') => { const has = bank[id].voices.some(v => v.audio); return `<button class="disc ${big}" data-say="${esc(id)}" ${has ? '' : 'disabled'} aria-label="${has ? 'Hear' : 'No recording yet for'} ${esc(bank[id].text)}">${PLAY}</button>` }
@@ -33,7 +34,7 @@ function home() {
   <div class="page">${recorded ? '' : '<p><b>The recordings are on their way.</b> For now there are a few written words to try. Each topic fills up as family members record it.</p>'}<h2>Topics</h2><ul class="cloths">${[...topics].sort((a, b) => !!b.ready.length - !!a.ready.length).map(t => { const k = known(t), n = t.ready.length; return `<li><a href="#topic-${t.id}" class="${n ? '' : 'wait'}"><div class="art" style="${art(t.art)}"></div><div class="strip"><b>${esc(t.name)}</b><span>${n ? k === n ? `All ${many(n, 'word')} learned` : k ? `${k} of ${n} words learned` : `${many(n, 'word')} to learn` : 'Waiting for recordings'}</span><div class="meter"><i style="width:${n ? k / n * 100 : 0}%"></i></div></div></a></li>` }).join('')}</ul></div>`
 }
 const wordRow = id => { const w = bank[id], more = [...new Set(w.voices.map(v => v.text))].slice(1), notes = [...new Set(w.voices.map(v => v.note).filter(Boolean))]
-  return `<li>${disc(id)}<span><strong>${esc(w.text)}</strong><span>${esc(w.label)}</span>${more.length ? `<small>Also said: ${more.map(esc).join(', ')}</small>` : ''}${notes.map(n => `<small>${esc(n)}</small>`).join('')}</span>${prog[id] ? '<em>Learned</em>' : ''}</li>` }
+  return `<li>${disc(id)}<span><strong>${esc(w.text)}</strong><span>${esc(w.label)}</span>${more.length ? `<small>Also said: ${more.map(esc).join(', ')}</small>` : ''}${notes.map(n => `<small>${esc(n)}</small>`).join('')}</span><span class="side">${prog[id] ? '<em>Learned</em>' : ''}${w.voices.some(v => v.audio) ? `<a class="say" href="#say-${esc(id)}" aria-label="Practise saying ${esc(w.text)}">${MIC}</a>` : ''}</span></li>` }
 function topicPage(id) {
   const t = topics.find(t => t.id === id); if (!t) return home()
   const n = t.ready.length, k = known(t), wait = t.words.length - n
@@ -51,7 +52,7 @@ function lot(t) { const l = t.ready.filter(id => !prog[id]); return l.length > 6
 
 /* ---------- Lessons ---------- */
 let run = null
-function begin(steps, look, back, title) { run = { steps, i: 0, look, back, title, total: steps.length, slip: new Set(), ids: [...new Set(steps.flatMap(s => s.ids || s.id))] }; document.body.classList.add('busy'); step() }
+function begin(steps, look, back, title, single = false) { run = { single, steps, i: 0, look, back, title, total: steps.length, slip: new Set(), ids: [...new Set(steps.flatMap(s => s.ids || s.id))] }; document.body.classList.add('busy'); step() }
 function frame(body, foot = '') {
   app.innerHTML = `<div class="stage art" style="${art(run.look)}"><section class="sheet"><div class="prog"><button id="quit" aria-label="Leave this lesson">×</button><div class="meter"><i style="width:${run.i / run.steps.length * 100}%"></i></div></div><div class="body">${body}</div><div class="end">${foot}</div></section></div>`
   $('#quit').onclick = () => { location.hash = run.back }
@@ -59,12 +60,13 @@ function frame(body, foot = '') {
 }
 const cont = (t = 'Continue') => `<button class="btn gold" id="next">${t}</button>`
 const onward = () => { $('#next').onclick = () => { run.i++; step() }; $('#next').focus({ preventScroll: true }) }
-function step() { player.pause(); ended = null; const s = run.steps[run.i]; if (!s) return finish(); ({ meet, hear: quiz, read: quiz, pick: quiz, chat: quiz, match, speak })[s.kind](s) }
+function step() { player.pause(); ended = null; const s = run.steps[run.i]; if (!s) return run.single ? void (location.hash = run.back) : finish(); ({ meet, hear: quiz, read: quiz, pick: quiz, chat: quiz, match, speak })[s.kind](s) }
 
 function meet({ id }) {
   const w = bank[id], v = voice(id)
-  frame(`<p class="ask">${v.audio ? 'New word. Listen, then say it out loud.' : 'New word. Say it out loud.'}</p>${v.audio ? disc(id, 'big') : ''}<h2>${esc(v.text)}</h2>${v.note ? `<p>${esc(v.note)}</p>` : ''}`, `<p><b>${esc(w.en)}</b>${w.hint ? `<br>${esc(w.hint)}` : ''}</p>${cont()}`)
+  frame(`<p class="ask">${v.audio ? 'New word. Listen, then say it out loud.' : 'New word. Say it out loud.'}</p>${v.audio ? `${disc(id, 'big')}<button class="btn" id="slow">Hear it slower</button>` : ''}<h2>${esc(v.text)}</h2>${v.note ? `<p>${esc(v.note)}</p>` : ''}`, `<p><b>${esc(w.en)}</b>${w.hint ? `<br>${esc(w.hint)}` : ''}</p>${cont()}`)
   onward(); play(v.audio); live.textContent = `${v.text} means ${w.label}`
+  if (v.audio) $('#slow').onclick = () => play(v.audio, null, SLOW)
 }
 function quiz(s) {
   const w = bank[s.id], v = voice(s.id), en = s.kind === 'hear' || s.kind === 'read'
@@ -110,16 +112,18 @@ function match(s) {
 let mic = null, rec = null
 const micOff = () => { try { rec?.state === 'recording' && rec.stop() } catch {} rec = null; mic?.getTracks().forEach(t => t.stop()); mic = null }
 function speak({ id }) {
-  const w = bank[id], v = voice(id); let mine = ''
-  frame(`<p class="ask">Your turn to say it</p><h2>${esc(v.text)}</h2><p>${esc(w.label)}</p><div class="rowb" style="justify-content:center"><button class="btn" id="them">Hear the family</button><button class="btn main" id="me">Record yourself</button><button class="btn gold" id="both" hidden>Play both</button></div><p id="msg">Only you can hear this. It isn't saved or sent.</p>`, `<p>Listen for the difference, then try again if you like.</p>${cont('Move on')}`)
+  const w = bank[id], all = w.voices.filter(v => v.audio); let v = voice(id), mine = ''
+  frame(`<p class="ask">Your turn to say it</p><h2>${esc(v.text)}</h2><p>${esc(w.label)}</p><div class="rowb" style="justify-content:center"><button class="btn" id="them">Hear the family</button><button class="btn" id="slow">Slower</button>${all.length > 1 ? '<button class="btn" id="other">Another voice</button>' : ''}</div><div class="rowb" style="justify-content:center"><button class="btn main" id="me">Record yourself</button><button class="btn gold" id="both" hidden>Play both</button></div><ul class="ears" hidden><li>Does it have the same number of beats?</li><li>Are the long sounds as long?</li><li>Is the same part the loudest?</li><li>Does it end the same way?</li></ul><p id="msg">Only you can hear this. It isn't saved or sent.</p>`, `<p>${run.single ? 'Try it as many times as you like.' : 'Try again as many times as you like, then move on.'}</p>${cont(run.single ? 'Done' : 'Move on')}`)
   onward(); $('#next').blur(); $('#them').onclick = () => play(v.audio); play(v.audio)
+  $('#slow').onclick = () => play(v.audio, null, SLOW)
+  if ($('#other')) $('#other').onclick = () => { v = all[(all.indexOf(v) + 1) % all.length]; $('.body h2').textContent = v.text; play(v.audio) }
   const btn = $('#me'); $('#both').onclick = () => play(v.audio, () => play(mine))
   btn.onclick = async () => {
     if (rec) return rec.stop()
     try {
       player.pause(); mic = await navigator.mediaDevices.getUserMedia({ audio: true }); if (!btn.isConnected) return micOff()
       const parts = [], r = rec = new MediaRecorder(mic); r.ondataavailable = e => parts.push(e.data)
-      r.onstop = () => { micOff(); if (!btn.isConnected) return; if (mine) URL.revokeObjectURL(mine); mine = URL.createObjectURL(new Blob(parts, { type: r.mimeType })); btn.textContent = 'Try again'; $('#both').hidden = false; play(v.audio, () => play(mine)) }
+      r.onstop = () => { micOff(); if (!btn.isConnected) return; if (mine) URL.revokeObjectURL(mine); mine = URL.createObjectURL(new Blob(parts, { type: r.mimeType })); btn.textContent = 'Try again'; $('#both').hidden = false; $('.ears').hidden = false; play(v.audio, () => play(mine)) }
       r.start(); btn.textContent = 'Tap to stop'; setTimeout(() => r.state === 'recording' && r.stop(), 8000)
     } catch { micOff(); $('#msg').textContent = "The microphone isn't available, so just say it out loud and move on." }
   }
@@ -150,10 +154,11 @@ function route() {
   clearInterval(clock); micOff(); player.pause(); ended = null; document.body.classList.remove('busy')
   const [page, id] = (location.hash.slice(1) || 'home').split(/-(.*)/s), t = topics.find(t => t.id === id)
   if (page === 'learn' && t && lot(t).length) return begin(lesson(bank, lot(t), CHATS), t.art, '#topic-' + t.id, 'Lesson done')
-  if (page === 'again' && t && known(t)) return begin(practice(bank, t.ready.filter(x => prog[x])).slice(0, 15), t.art, '#topic-' + t.id, 'Practice done')
+  if (page === 'again' && t && known(t)) return begin(practice(bank, shuffle(t.ready.filter(x => prog[x])).slice(0, 14)), t.art, '#topic-' + t.id, 'Practice done')
   if (page === 'practise') { const d = due(prog, bank).slice(0, 12); if (d.length) return begin(practice(bank, d), TOPICS[0].art, '#home', 'Practice done') }
-  page === 'topic' || page === 'learn' || page === 'again' ? topicPage(id) : page === 'words' ? wordsPage() : page === 'race' ? race() : home()
-  const cur = page === 'words' || page === 'race' ? '#' + page : '#home'
+  if (page === 'say' && bank[id]?.voices.some(v => v.audio)) return begin([{ kind: 'speak', id }], (topics.find(t => t.words.includes(id)) || TOPICS[0]).art, '#words', '', true)
+  page === 'topic' || page === 'learn' || page === 'again' ? topicPage(id) : page === 'words' || page === 'say' ? wordsPage() : page === 'race' ? race() : home()
+  const cur = page === 'say' ? '#words' : page === 'words' || page === 'race' ? '#' + page : '#home'
   document.querySelectorAll('.bar nav a').forEach(a => a.getAttribute('href') === cur ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'))
   scrollTo(0, 0)
 }
