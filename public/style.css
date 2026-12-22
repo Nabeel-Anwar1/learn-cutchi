@@ -1,0 +1,33 @@
+/* Laid out like a kanga: a patterned border, a plain field in the middle, and a strip of words near the bottom.
+   The round discs in the border are the mirrors from Kutchi embroidery. */
+@font-face{font-family:Baloo;src:url(/fonts/baloo-gujarati.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0951-0952,U+0964-0965,U+0A80-0AFF,U+200C-200D,U+20B9,U+25CC,U+A830-A839}
+@font-face{font-family:Baloo;src:url(/fonts/baloo-latin.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Mukta;src:url(/fonts/mukta-latin-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Mukta;src:url(/fonts/mukta-latin-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Mukta;src:url(/fonts/mukta-gujarati-400.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0A80-0AFF}
+@font-face{font-family:Mukta;src:url(/fonts/mukta-gujarati-600.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0A80-0AFF}
+:root{color-scheme:light;--red:#b5152f;--deep:#86091f;--ink:#1d0f1c;--gold:#ffb81f;--white:#fff;--blush:#ffe9e4;--show:Baloo,"Arial Rounded MT Bold",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:400 19px/1.45 Mukta,system-ui,sans-serif;background:var(--red);-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:var(--show);font-weight:700;line-height:1.08;margin:0;text-wrap:balance}
+p{margin:0;text-wrap:pretty}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;touch-action:manipulation}
+a{color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:4px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 3px var(--white)}
+.btn{min-height:56px;padding:8px 24px;border-radius:14px;font-weight:600;background:var(--blush);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;text-align:center;line-height:1.2}
+.btn:active{transform:scale(.98)}
+.btn.main{background:var(--red);color:var(--white)}
+.btn.dark{background:var(--ink);color:var(--white)}
+.btn.gold{background:var(--gold)}
+.btn:disabled{opacity:.4;cursor:default}
+.cloth{min-height:100%;padding:44px 26px;display:grid;background-color:var(--red);background-size:52px 52px;background-position:0 -4px;
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 52'%3E%3Cg fill='%231d0f1c'%3E%3Cpath d='M0 0h13L0 13zM52 0v13L39 0zM0 52V39l13 13zM52 52H39l13-13z'/%3E%3C/g%3E%3Cg fill='%23ffb81f'%3E%3Cellipse cx='26' cy='10' rx='4' ry='6'/%3E%3Cellipse cx='26' cy='42' rx='4' ry='6'/%3E%3Cellipse cx='10' cy='26' rx='6' ry='4'/%3E%3Cellipse cx='42' cy='26' rx='6' ry='4'/%3E%3C/g%3E%3Ccircle cx='26' cy='26' r='9.5' fill='%231d0f1c'/%3E%3Ccircle cx='26' cy='26' r='7' fill='%23fff'/%3E%3Cpath d='M21 28a6 6 0 0 1 7-7' fill='none' stroke='%23b9c4cc' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.field{background:var(--white);width:min(680px,100%);margin:auto;border:6px solid var(--ink);outline:6px solid var(--gold);outline-offset:-12px;padding:34px 26px 30px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.err{color:var(--deep);font-weight:600}
+input[type=text],input[type=password],textarea{width:100%;min-height:56px;border:3px solid var(--ink);border-radius:12px;padding:8px 14px;background:var(--white);font-size:19px}
+@media(min-width:700px){.cloth{padding:52px}.field{padding:46px 48px 42px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Review Cutchi words</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../style.css">
+<style>
+.field{width:min(1000px,100%);margin-top:0}
+.stack{display:grid;gap:18px}
+h1{font-size:clamp(36px,7vw,54px)}h2{font-size:30px}h3{font-size:24px}
+form.line{display:flex;gap:10px;flex-wrap:wrap}form.line input{flex:1 1 220px;width:auto}
+.people{list-style:none;margin:0;padding:0}
+.people li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:14px 0;border-top:2px solid var(--blush)}
+.people .b{grid-column:1/-1;height:10px;background:var(--blush);border-radius:9px;overflow:hidden}.people .b i{display:block;height:100%;background:var(--gold)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts .btn{min-height:44px;padding:4px 16px;font-size:17px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}.tabs .btn[aria-pressed=true]{background:var(--ink);color:var(--white)}
+.w{border-top:3px solid var(--ink);padding:16px 0 20px;display:grid;gap:12px}
+.w p{color:#5a4452}
+.a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px;align-items:center;background:var(--blush);border-radius:14px;padding:12px}
+.a.ok{background:#fff3d6;box-shadow:inset 0 0 0 3px var(--gold)}
+.a .btn{background:var(--white)}.a .btn.dark{background:var(--ink)}.a .btn.gold{background:var(--gold)}
+.a .del{grid-column:1/-1;justify-self:start;background:none;text-decoration:underline;min-height:40px;padding:0;font-size:17px}
+.a .who{grid-column:1/-1;font-size:17px}
+@media(max-width:560px){.a{grid-template-columns:auto minmax(0,1fr)}.a .yes{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<main class="cloth"><div class="field stack" id="app"></div></main>
+<div class="sr" aria-live="polite" id="live"></div>
+<script type="module">
+import { WORDS, GROUPS } from '../words.js'
+const app = document.querySelector('#app'), $ = s => app.querySelector(s)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
+let code = '', D = null, tab = 'todo'
+try { code = sessionStorage.getItem('cutchi-review') || '' } catch {}
+const api = async (path, method = 'GET', body) => {
+  const r = await fetch('/api/review/' + path, { method, headers: { 'x-key': encodeURI(code) === code ? code : '', ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) })
+  if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || "That didn't work. Try again."), { status: r.status })
+  return r
+}
+function login(msg = '') {
+  app.innerHTML = `<h1>Review the recordings</h1><p>Type your review code to listen to what people have sent, choose what goes in the app, and make links for more people.</p><form class="line"><input type="password" id="code" aria-label="Review code" autocomplete="current-password" required><button class="btn main">Open</button></form><p class="err" role="alert">${esc(msg)}</p>`
+  $('form').onsubmit = e => { e.preventDefault(); code = $('#code').value.trim(); load() }
+}
+async function load() {
+  try { D = await (await api('all')).json(); try { sessionStorage.setItem('cutchi-review', code) } catch {} draw() }
+  catch (e) {
+    if (e.message === 'setup') app.innerHTML = `<h1>One thing to set up</h1><p>Add an environment variable called <b>REVIEW_CODE</b> to this project in Netlify, at least 10 characters long, using letters, numbers and dashes. Then redeploy the site and reload this page.</p>`
+    else login(e.status === 401 ? e.message : e.message)
+  }
+}
+const link = t => `${location.origin}/#k=${t}`
+const note = p => `Hi ${p.name}, I'm building an app to help people learn Cutchi and I'd love it to have your voice in it. Open this on your phone and it'll show you what to do: ${link(p.token)}`
+const name = id => D.people.find(p => p.id === id)?.name || 'Someone whose link was removed'
+const state = a => { const o = D.approved[`${a.word}~${a.person}`]; return !o ? 'new' : o.audio === (a.audio || '') ? 'ok' : 'changed' }
+function draw() {
+  const real = D.answers.filter(a => !a.skip), ownIds = [...new Set(real.filter(a => a.word.startsWith('own-')).map(a => a.word))]
+  const words = [...WORDS, ...ownIds.map(id => ({ id, en: real.find(a => a.word === id).en, hint: '', group: 'Words people added' }))]
+  const by = id => real.filter(a => a.word === id), okd = w => by(w.id).some(a => state(a) === 'ok')
+  const sets = { todo: words.filter(w => by(w.id).some(a => state(a) !== 'ok')), ok: words.filter(okd), none: words.filter(w => !by(w.id).length) }
+  app.innerHTML = `<h1>Review the recordings</h1>
+  <section class="stack"><h2>People</h2><ul class="people">${D.people.sort((a, b) => a.made - b.made).map(p => { const n = real.filter(a => a.person === p.id).length; return `<li><b>${esc(p.name)}</b><span>${n} saved</span><div class="b"><i style="width:${Math.min(100, n / WORDS.length * 100)}%"></i></div><div class="acts"><a class="btn gold" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(note(p))}">Send on WhatsApp</a><button class="btn" data-copy="${esc(p.token)}">Copy link</button><button class="btn" data-gone="${esc(p.token)}">Turn off link</button></div></li>` }).join('') || '<li>Nobody yet. Add the first person below.</li>'}</ul>
+  <form class="line" id="add"><input type="text" id="who" maxlength="40" aria-label="Name of the person to add" placeholder="Their name, such as Grandma" required><button class="btn main">Make their link</button></form><p class="err" id="err" role="alert"></p></section>
+  <section class="stack"><h2>Words</h2><div class="tabs">${[['todo', 'To check'], ['ok', 'Approved'], ['none', 'Nothing yet']].map(([k, t]) => `<button class="btn" data-tab="${k}" aria-pressed="${tab === k}">${t} (${sets[k].length})</button>`).join('')}</div>
+  <div>${sets[tab].map(w => `<div class="w" data-w="${esc(w.id)}" data-en="${esc(w.en)}"><div><h3>${esc(w.en)}</h3>${w.hint ? `<p>${esc(w.hint)}</p>` : ''}</div>${by(w.id).map(a => { const o = D.approved[`${a.word}~${a.person}`], st = state(a); return `<div class="a ${st === 'ok' ? 'ok' : ''}" data-p="${esc(a.person)}"><span class="who"><b>${esc(name(a.person))}</b>${a.note ? `: ${esc(a.note)}` : ''}${st === 'changed' ? '. They recorded this again after you approved it.' : ''}</span>${a.audio ? `<button class="btn" data-play="${esc(a.audio)}">Play</button>` : '<span>No audio</span>'}<input type="text" maxlength="120" aria-label="Spelling to use in the app" placeholder="Spelling for the app" value="${esc(o?.cutchi || a.text)}"><button class="btn yes ${st === 'ok' ? 'gold' : 'dark'}" data-${st === 'ok' ? 'un' : 'yes'}>${st === 'ok' ? 'Take out' : 'Approve'}</button><button class="del" data-del="1">Delete this for good</button></div>` }).join('')}</div>`).join('') || `<p>${tab === 'todo' ? 'Nothing waiting. New recordings will show up here.' : tab === 'ok' ? 'Nothing approved yet.' : 'Every word has at least one answer.'}</p>`}</div>
+  <div class="acts"><button class="btn" id="re">Check for new recordings</button><button class="btn" id="out">Sign out</button></div></section>`
+  $('#add').onsubmit = async e => { e.preventDefault(); try { D.people.push(await (await api('person', 'POST', { name: $('#who').value })).json()); draw() } catch (x) { fail(x) } }
+  $('#re').onclick = load; $('#out').onclick = () => { code = ''; try { sessionStorage.removeItem('cutchi-review') } catch {} login() }
+}
+const fail = x => { const e = $('#err'); e.textContent = x.message; e.scrollIntoView({ block: 'center' }) }
+const player = new Audio()
+app.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset
+  try {
+    if (d.tab) { tab = d.tab; draw() }
+    if (d.copy) { await navigator.clipboard.writeText(link(d.copy)); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy link', 1800) }
+    if (d.gone) { if (!d.sure) { d.sure = 1; b.textContent = 'Tap again to turn it off'; return } await api('person', 'DELETE', { token: d.gone }); D.people = D.people.filter(p => p.token !== d.gone); draw() }
+    const row = b.closest('.a'); if (!row) return
+    const person = row.dataset.p, w = b.closest('.w'), word = w.dataset.w, id = `${word}~${person}`
+    if (d.play) { player.src = URL.createObjectURL(await (await api(`sound/${person}/${d.play}`)).blob()); await player.play() }
+    if ('yes' in d) { b.disabled = true; const a = D.answers.find(x => x.word === word && x.person === person); try { D.approved[id] = await (await api('approve', 'POST', { word, person, en: w.dataset.en, cutchi: row.querySelector('input').value, note: a.note })).json(); draw() } catch (x) { b.disabled = false; row.querySelector('input').focus(); throw x } }
+    if (d.del) { if (!d.sure) { d.sure = 1; b.textContent = "Tap again to delete. This can't be undone."; return } await api('answer', 'DELETE', { word, person }); delete D.approved[id]; D.answers = D.answers.filter(x => !(x.word === word && x.person === person)); draw() }
+    if ('un' in d) { await api('unapprove', 'POST', { word, person }); delete D.approved[id]; draw() }
+  } catch (x) { x.status === 401 ? login(x.message) : fail(x) }
+})
+code ? load() : api('all').catch(e => e.message === 'setup' ? load() : login())
+</script>
+</body>
+</html>

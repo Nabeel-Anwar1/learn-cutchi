@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Record your Cutchi</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Help build a Cutchi learning app by recording the words you use at home.">
+<meta name="theme-color" content="#b5152f">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b5152f'/><circle cx='16' cy='16' r='9' fill='%231d0f1c'/><circle cx='16' cy='16' r='6' fill='%23fff'/></svg>">
+<link rel="stylesheet" href="style.css">
+<style>
+.hi{display:grid;gap:18px}
+.hi h1{font-size:clamp(38px,9vw,60px)}
+.hi ol{margin:0;padding-left:1.3em;display:grid;gap:8px}
+.hi .small{font-size:17px;border-top:2px solid var(--blush);padding-top:14px}
+#card .field{display:flex;flex-direction:column;gap:0;padding:0;outline:0;min-height:min(760px,calc(100dvh - 88px));overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px 10px 20px;background:var(--blush);font-weight:600}
+.top .btn{min-height:44px;padding:4px 16px;background:var(--white);font-size:17px}
+.bar{height:8px;background:var(--blush)}.bar i{display:block;height:100%;background:var(--gold);transition:width .3s}
+.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px 20px;text-align:center}
+.mid h2{font-size:clamp(40px,11vw,68px);overflow-wrap:anywhere}
+.mid .hint{color:#5a4452}
+.rec{width:148px;height:148px;border-radius:50%;margin-top:8px;color:var(--white);background:var(--red);border:10px solid var(--ink);box-shadow:0 0 0 7px var(--gold);display:grid;place-content:center;justify-items:center;gap:4px;font-weight:600;line-height:1.1;position:relative}
+.rec svg{width:44px;height:44px;fill:currentColor}
+.rec.on{background:var(--white);color:var(--red);box-shadow:0 0 0 calc(7px + var(--lvl,0)*26px) var(--gold);transition:box-shadow .08s}
+.rec.small{width:auto;height:56px;border-radius:14px;border:0;box-shadow:none;background:var(--blush);color:var(--ink);display:inline-flex;align-items:center;padding:0 20px;margin:0;gap:10px}
+.rec.small svg{width:24px;height:24px}
+.pair{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px}
+.pair .btn svg{width:22px;height:22px;fill:currentColor}
+.link{background:none;text-decoration:underline;text-underline-offset:.2em;min-height:44px;padding:0 10px}
+.jina{background:var(--ink);color:var(--white);padding:14px 20px 18px;display:grid;gap:8px}
+.jina input[type=text]{border-color:var(--gold);font:700 26px/1.2 var(--show);color:var(--ink);text-align:center}
+.jina input::placeholder{font:400 18px Mukta;color:#6b5866}
+.jina .btn{min-height:44px}
+.foot{display:grid;grid-template-columns:auto 1fr;gap:10px;padding:14px 16px 16px}
+.foot .err{grid-column:1/-1}
+.list h3{font-size:25px;margin:26px 0 6px}
+.list ul{list-style:none;margin:0;padding:0}
+.list li button{width:100%;min-height:54px;background:none;border-top:2px solid var(--blush);display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;text-align:left;padding:4px 0}
+.list i{width:24px;height:24px;border-radius:50%;border:3px solid #cbb9c4}
+.list .done i{border-color:var(--ink);background:var(--gold)}
+.list .skip i{border-style:dashed}
+.list b{font-weight:600;color:var(--deep);text-align:right;overflow-wrap:anywhere}
+.list small{display:block;color:#5a4452;font-size:16px;line-height:1.2}
+.heads{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.heads h1{font-size:40px}.heads+p{margin-top:12px}
+</style>
+</head>
+<body>
+<main class="cloth" id="app"><div class="field hi" id="start"><h1>One moment</h1></div></main>
+<div class="sr" aria-live="polite" id="live"></div>
+<script type="module">
+import { WORDS, GROUPS } from './words.js'
+const app = document.querySelector('#app'), live = document.querySelector('#live')
+const $ = s => app.querySelector(s)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
+const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm7-4a7 7 0 0 1-6 6.9V21h-2v-3.1A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0z"/></svg>'
+const STOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>'
+const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>'
+
+/* The personal link looks like …/#k=abc. It is remembered so the page still works from the home screen. */
+let key = new URLSearchParams(location.hash.slice(1)).get('k') || ''
+try { key ? localStorage.setItem('cutchi-key', key) : key = localStorage.getItem('cutchi-key') || '' } catch {}
+let me = null, at = 0, clip = null, url = '', own = null
+
+const api = async (path, opt = {}) => {
+  let r
+  try { r = await fetch('/api/' + path, { ...opt, headers: { 'x-key': key } }) } catch { throw new Error("You seem to be offline. Your recording is still here, so try again in a moment.") }
+  if (!r.ok) { const e = await r.json().catch(() => ({})); throw Object.assign(new Error(e.error || "That didn't work. Try again."), { status: r.status }) }
+  return r
+}
+const list = () => [...WORDS, ...Object.entries(me.answers).filter(([id]) => id.startsWith('own-')).map(([id, a]) => ({ id, en: a.en, hint: '', group: 'Words you added' }))]
+const did = id => me.answers[id]
+const count = () => WORDS.filter(w => did(w.id) && !did(w.id).skip).length
+
+function noLink() {
+  app.innerHTML = `<div class="field hi"><h1>You need your own link</h1><p>This page collects Cutchi words for a learning app, and each person gets a personal link. Ask Nabeel to send you yours, then open it on your phone.</p></div>`
+}
+function welcome() {
+  const n = count()
+  app.innerHTML = `<div class="field hi"><h1>Hello ${esc(me.name)}</h1>
+  <p>Nabeel is building an app to help people learn Cutchi, and he'd like it to sound like family. Could you record how you say some everyday words?</p>
+  <ol><li>You'll see a word in English.</li><li>Tap the red button and say it in Cutchi.</li><li>Tap again to stop, then save it.</li></ol>
+  <p>There are ${WORDS.length} words and phrases. Do as many as you like and stop any time. Everything you save is kept.</p>
+  ${n ? `<p><b>You've done ${n} so far.</b></p>` : ''}
+  <div><button class="btn main" id="go">${n ? 'Carry on' : 'Start'}</button></div>
+  <p class="small">Nabeel will listen to what you send. If he uses a recording, people using the app will be able to hear it, but your name won't be shown. If you change your mind, ask him to remove it.</p></div>`
+  $('#go').onclick = () => { const i = WORDS.findIndex(w => !did(w.id)); i < 0 ? showList() : card(i) }
+}
+
+/* ---------- One word ---------- */
+function card(i, extra) {
+  stopMic(false); at = i; own = extra || null; setClip(null)
+  const all = list(), w = own || all[i], a = did(w.id) || {}, pos = WORDS.indexOf(w)
+  app.id = 'card'
+  app.innerHTML = `<div class="field"><div class="top"><span>${pos < 0 ? 'Your own word' : `${pos + 1} of ${WORDS.length}`}</span><button class="btn" id="all">All words</button></div>
+  <div class="bar"><i style="width:${count() / WORDS.length * 100}%"></i></div>
+  <div class="mid">${own && !own.en ? `<label for="en">What does it mean in English?</label><input type="text" id="en" maxlength="100" autocomplete="off">` : `<h2>${esc(w.en)}</h2>${w.hint ? `<p class="hint">${esc(w.hint)}</p>` : ''}`}
+    <div id="mic"></div></div>
+  <div class="jina"><label for="text">How would you spell it? You can leave this blank</label><input type="text" id="text" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Any spelling is fine" value="${esc(a.text)}">
+    ${a.note ? '' : '<button class="link" id="addnote">Add a note</button>'}<div id="notebox" ${a.note ? '' : 'hidden'}><label for="note">Note, such as another way to say it</label><input type="text" id="note" maxlength="280" value="${esc(a.note)}" style="font:400 19px Mukta;text-align:left"></div></div>
+  <div class="foot"><p class="err" id="err" role="alert" hidden></p><button class="btn" id="skip">${pos < 0 ? 'Cancel' : 'Skip'}</button><button class="btn main" id="save">Save and next</button></div></div>`
+  $('#all').onclick = showList
+  if ($('#addnote')) $('#addnote').onclick = e => { $('#notebox').hidden = false; e.target.remove(); $('#note').focus() }
+  $('#skip').onclick = () => pos < 0 ? showList() : skip(w)
+  $('#save').onclick = () => save(w)
+  $('#text').oninput = ready; if ($('#en')) $('#en').oninput = ready
+  $('#text').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur() } }
+  mic(a.audio ? 'saved' : 'idle'); ready(); scrollTo(0, 0)
+  live.textContent = w.en || 'Add your own word'
+}
+const say = m => { const e = $('#err'); if (e) { e.textContent = m; e.hidden = !m } }
+const ready = () => { const w = own || list()[at]; $('#save').disabled = !(clip || $('#text').value.trim() || did(w.id)?.audio) || ($('#en') && !$('#en').value.trim()) }
+function setClip(b) { clip = b; if (url) URL.revokeObjectURL(url); url = b ? URL.createObjectURL(b) : '' }
+
+function mic(state) {
+  const m = $('#mic'); if (!m) return
+  if (state === 'idle') m.innerHTML = `<button class="rec" id="rec">${MIC}<span>Tap and<br>say it</span></button>`
+  if (state === 'on') m.innerHTML = `<button class="rec on" id="rec">${STOP}<span>Tap to stop</span></button>`
+  if (state === 'busy') m.innerHTML = `<p style="min-height:148px;display:grid;place-content:center">One moment</p>`
+  if (state === 'have' || state === 'saved') m.innerHTML = `<div class="pair"><button class="btn gold" id="play">${PLAY}Hear it</button><button class="rec small" id="rec">${MIC}Record again</button></div>`
+  if (state === 'none') m.innerHTML = `<p style="max-width:26em">The microphone isn't available here. Record it with your phone's voice recorder, then choose the file.</p><div class="pair"><label class="btn main">Choose a recording<input class="sr" type="file" id="file" accept="audio/*"></label><button class="btn" id="rec">Try the microphone again</button></div>`
+  const r = $('#rec'), p = $('#play'), f = $('#file')
+  if (r) r.onclick = () => rec ? stopMic(true) : startMic()
+  if (p) p.onclick = play
+  if (f) f.onchange = () => f.files[0] && take(f.files[0])
+}
+const player = new Audio()
+async function play() {
+  try {
+    const w = own || list()[at]
+    if (!clip) setClip(await (await api('mine/' + did(w.id).audio)).blob())
+    player.src = url; await player.play()
+  } catch (e) { say(e.message) }
+}
+
+/* ---------- Recording ---------- */
+let stream = null, rec = null, parts = [], ctx = null, timer = 0, meter = 0
+const audioCtx = () => ctx ||= new (window.AudioContext || window.webkitAudioContext)()
+async function startMic() {
+  say(''); player.pause()
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return mic('none')
+  try {
+    audioCtx().resume()
+    if (!stream?.active) stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, noiseSuppression: true, autoGainControl: true, echoCancellation: false } })
+  } catch (e) {
+    mic('none'); return say(e.name === 'NotAllowedError' ? 'Your phone is blocking the microphone for this page. Allow it in your browser settings, or choose a recording instead.' : '')
+  }
+  if (!$('#mic')) return letGo()
+  parts = []; const r = rec = new MediaRecorder(stream)
+  r.ondataavailable = e => e.data.size && parts.push(e.data)
+  r.onstop = () => { const keep = r.keep; rec = null; clearTimeout(timer); cancelAnimationFrame(meter); if (keep) take(new Blob(parts, { type: r.mimeType })) }
+  r.start(); mic('on'); live.textContent = 'Recording'
+  timer = setTimeout(() => stopMic(true), 15000)
+  const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an)
+  const d = new Uint8Array(an.fftSize)
+  const tick = () => { if (rec !== r) return; an.getByteTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128)); $('#rec')?.style.setProperty('--lvl', Math.min(1, m / 60)); meter = requestAnimationFrame(tick) }
+  tick()
+}
+function stopMic(keep) { if (rec && rec.state !== 'inactive') { rec.keep = keep; rec.stop() } }
+const letGo = () => { stream?.getTracks().forEach(t => t.stop()); stream = null }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { stopMic(true); setTimeout(letGo, 300) } })
+
+/* Phones record in different formats, so everything is turned into the same small WAV: trimmed, evened out and playable anywhere. */
+async function take(blob) {
+  mic('busy')
+  try {
+    const raw = await audioCtx().decodeAudioData(await blob.arrayBuffer()), RATE = 24000
+    if (raw.duration > 25) throw new Error('That recording is too long. Keep it under 20 seconds.')
+    const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(raw.duration * RATE)), RATE), src = off.createBufferSource()
+    src.buffer = raw; src.connect(off.destination); src.start()
+    const x = (await off.startRendering()).getChannelData(0), win = 240, loud = []
+    for (let i = 0; i + win <= x.length; i += win) { let s = 0; for (let j = i; j < i + win; j++) s += x[j] * x[j]; loud.push(Math.sqrt(s / win)) }
+    const top = Math.max(0, ...loud)
+    if (top < .004) throw new Error("We couldn't hear anything. Hold the phone a little closer and try again.")
+    const cut = Math.max(.003, top * .06), a = loud.findIndex(v => v > cut), b = loud.findLastIndex ? loud.findLastIndex(v => v > cut) : loud.length - 1
+    const from = Math.max(0, a * win - 3600), to = Math.min(x.length, (b + 1) * win + 6000), y = x.slice(from, to)
+    let peak = 0; for (const v of y) peak = Math.max(peak, Math.abs(v))
+    const gain = Math.min(10, .89 / peak), fade = 240, out = new DataView(new ArrayBuffer(44 + y.length * 2))
+    const str = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)))
+    str(0, 'RIFF'); out.setUint32(4, 36 + y.length * 2, true); str(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, RATE, true); out.setUint32(28, RATE * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, y.length * 2, true)
+    for (let i = 0; i < y.length; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, y[i] * gain * Math.min(1, i / fade, (y.length - i) / fade))) * 32767, true)
+    setClip(new Blob([out], { type: 'audio/wav' })); mic('have'); ready(); live.textContent = 'Recorded'; play()
+  } catch (e) {
+    mic(did((own || list()[at]).id)?.audio ? 'saved' : 'idle'); say(e.message && e.name === 'Error' ? e.message : "That recording couldn't be read. Try again.")
+  }
+}
+
+/* ---------- Saving ---------- */
+async function send(w, fields) {
+  const f = new FormData(); f.set('word', w.id); for (const k in fields) if (fields[k]) f.set(k, fields[k])
+  me.answers[w.id] = await (await api('answer', { method: 'POST', body: f })).json()
+}
+function next(w) {
+  const i = WORDS.indexOf(w); if (i < 0) return showList()
+  const n = WORDS.findIndex((x, j) => j > i && !did(x.id)); n < 0 ? done() : card(n)
+}
+async function save(w) {
+  const b = $('#save'); b.disabled = true; b.textContent = 'Saving'; say(''); player.pause()
+  try { await send(w, { text: $('#text').value, note: $('#note').value, en: w.en || $('#en')?.value, audio: clip, keep: clip ? '' : '1' }); next(w) }
+  catch (e) { b.textContent = 'Save and next'; b.disabled = false; e.status === 401 ? noLink() : say(e.message) }
+}
+async function skip(w) { if (!did(w.id)) try { await send(w, { skip: '1' }) } catch (e) { return say(e.message) } next(w) }
+function done() {
+  letGo(); app.id = 'app'; const n = count(), s = WORDS.length - n
+  app.innerHTML = `<div class="field hi"><h1>Thank you, ${esc(me.name)}</h1><p>You've recorded ${n} of the ${WORDS.length} words. ${s ? `The ${s} you skipped are still there if you change your mind.` : "That's every single one."}</p><p>Is there a word your family uses that we missed? The ones that make people smile are the best ones.</p><div class="pair" style="justify-content:flex-start"><button class="btn main" id="add">Add a word</button><button class="btn" id="all">See all the words</button></div></div>`
+  $('#add').onclick = addOwn; $('#all').onclick = showList
+}
+const addOwn = () => card(-1, { id: 'own-' + Date.now().toString(36), en: '', hint: '', group: '' })
+function showList() {
+  stopMic(false); letGo(); player.pause(); app.id = 'app'
+  const all = list(), row = w => { const a = did(w.id); return `<li class="${a ? a.skip ? 'skip' : 'done' : ''}"><button data-w="${esc(w.id)}"><i></i><span>${esc(w.en)}${w.hint ? `<small>${esc(w.hint)}</small>` : ''}</span><b>${a && !a.skip ? esc(a.text) || 'Recorded' : a ? 'Skipped' : ''}</b></button></li>` }
+  const groups = [...GROUPS.map(g => g[0]), 'Words you added']
+  app.innerHTML = `<div class="field list"><div class="heads"><h1>All words</h1><button class="btn dark" id="add">Add a word</button></div><p>${count()} of ${WORDS.length} done. Tap any word to record it or change it.</p>${groups.map(g => { const l = all.filter(w => w.group === g); return l.length ? `<h3>${g}</h3><ul>${l.map(row).join('')}</ul>` : '' }).join('')}</div>`
+  $('#add').onclick = addOwn
+  $('.list').onclick = e => { const b = e.target.closest('[data-w]'); if (b) { const i = all.findIndex(w => w.id === b.dataset.w); card(i) } }
+  scrollTo(0, 0)
+}
+
+if (!key) noLink()
+else try { me = await (await api('me')).json(); welcome() } catch (e) { e.status === 401 ? noLink() : (app.innerHTML = `<div class="field hi"><h1>We couldn't load your words</h1><p>${esc(e.message)}</p><div><button class="btn main" onclick="location.reload()">Try again</button></div></div>`) }
+</script>
+</body>
+</html>
