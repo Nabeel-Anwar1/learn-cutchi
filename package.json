@@ -3,5 +3,5 @@
   "private": true,
   "type": "module",
   "dependencies": { "@netlify/blobs": "^11.1.15" },
-  "scripts": { "test": "node test/run.mjs" }
+  "scripts": { "test": "node test/plan.mjs && node --no-warnings test/run.mjs" }
 }
