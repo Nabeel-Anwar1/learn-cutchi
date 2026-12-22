@@ -81,7 +81,7 @@ function welcome() {
   const n = count()
   app.innerHTML = `<div class="field hi"><h1>Hello ${esc(me.name)}</h1>
   <p>Nabeel is building an app to help people learn Cutchi, and he'd like it to sound like family. Could you record how you say some everyday words?</p>
-  <ol><li>You'll see a word in English.</li><li>Tap the red button and say it in Cutchi.</li><li>Tap again to stop, then save it.</li></ol>
+  <ol><li>Find a quiet spot, away from the TV and other voices.</li><li>You'll see a word in English.</li><li>Tap the red button and say it in Cutchi.</li><li>Tap again to stop, then save it.</li></ol>
   <p>There are ${WORDS.length} words and phrases. Do as many as you like and stop any time. Everything you save is kept.</p>
   ${n ? `<p><b>You've done ${n} so far.</b></p>` : ''}
   <div><button class="btn main" id="go">${n ? 'Carry on' : 'Start'}</button></div>

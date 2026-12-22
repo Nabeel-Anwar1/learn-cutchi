@@ -53,7 +53,7 @@ async function load() {
   }
 }
 const link = t => `${location.origin}/#k=${t}`
-const note = p => `Hi ${p.name}, I'm building an app to help people learn Cutchi and I'd love it to have your voice in it. Open this on your phone and it'll show you what to do: ${link(p.token)}`
+const note = p => `Hi ${p.name}, I'm building an app to help people learn Cutchi and I'd love it to have your voice in it. When you have a few minutes somewhere quiet, open this on your phone and it'll show you what to do: ${link(p.token)}`
 const name = id => D.people.find(p => p.id === id)?.name || 'Someone whose link was removed'
 const state = a => { const o = D.approved[`${a.word}~${a.person}`]; return !o ? 'new' : o.audio === (a.audio || '') ? 'ok' : 'changed' }
 function draw() {
